@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="250" viewBox="0 0 900 250" role="img" aria-label="GitHub statistics for KaoutarMD">
+<defs>
+  <linearGradient id="bd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF4D94"/><stop offset="1" stop-color="#880E4F"/></linearGradient>
+  <clipPath id="barclip"><rect x="28" y="70" width="284" height="10" rx="5"/></clipPath>
+</defs>
+<style>
+  text{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}
+  .fade{animation:fade .9s ease both}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  @keyframes draw{from{stroke-dashoffset:264}to{stroke-dashoffset:0}}
+</style>
+
+<!-- Languages card -->
+<rect x="1" y="1" width="338" height="248" rx="16" fill="#0D1117" stroke="url(#bd)" stroke-width="1.5"/>
+<text x="28" y="44" font-size="19" font-weight="600" fill="#FF80AB">Most Used Languages</text>
+<rect x="28" y="70" width="284" height="10" rx="5" fill="#21262D"/>
+<g clip-path="url(#barclip)" class="fade"><rect x="28.0" y="70" width="243.9" height="10" fill="#DA5B0B"/><rect x="271.9" y="70" width="17.1" height="10" fill="#663399"/><rect x="289.1" y="70" width="10.6" height="10" fill="#f1e05a"/><rect x="299.7" y="70" width="3.9" height="10" fill="#b07219"/><rect x="303.6" y="70" width="3.5" height="10" fill="#c6538c"/><rect x="307.0" y="70" width="5.0" height="10" fill="#6E7681"/></g>
+<g class="fade" style="animation-delay:0.15s"><circle cx="33" cy="108" r="5" fill="#DA5B0B"/><text x="48" y="112" font-size="13" fill="#E6EDF3">Jupyter Notebook</text><text x="312" y="112" font-size="13" fill="#8B949E" text-anchor="end">85.9%</text></g><g class="fade" style="animation-delay:0.23s"><circle cx="33" cy="130" r="5" fill="#663399"/><text x="48" y="134" font-size="13" fill="#E6EDF3">CSS</text><text x="312" y="134" font-size="13" fill="#8B949E" text-anchor="end">6.0%</text></g><g class="fade" style="animation-delay:0.31s"><circle cx="33" cy="152" r="5" fill="#f1e05a"/><text x="48" y="156" font-size="13" fill="#E6EDF3">JavaScript</text><text x="312" y="156" font-size="13" fill="#8B949E" text-anchor="end">3.7%</text></g><g class="fade" style="animation-delay:0.39s"><circle cx="33" cy="174" r="5" fill="#b07219"/><text x="48" y="178" font-size="13" fill="#E6EDF3">Java</text><text x="312" y="178" font-size="13" fill="#8B949E" text-anchor="end">1.4%</text></g><g class="fade" style="animation-delay:0.47s"><circle cx="33" cy="196" r="5" fill="#c6538c"/><text x="48" y="200" font-size="13" fill="#E6EDF3">SCSS</text><text x="312" y="200" font-size="13" fill="#8B949E" text-anchor="end">1.2%</text></g><g class="fade" style="animation-delay:0.55s"><circle cx="33" cy="218" r="5" fill="#6E7681"/><text x="48" y="222" font-size="13" fill="#E6EDF3">Other</text><text x="312" y="222" font-size="13" fill="#8B949E" text-anchor="end">1.7%</text></g>
+
+<!-- Contributions card -->
+<rect x="361" y="1" width="538" height="248" rx="16" fill="#0D1117" stroke="url(#bd)" stroke-width="1.5"/>
+<line x1="540" y1="52" x2="540" y2="198" stroke="#30363D"/>
+<line x1="720" y1="52" x2="720" y2="198" stroke="#30363D"/>
+
+<g class="fade" style="animation-delay:.1s" text-anchor="middle">
+  <text x="450" y="122" font-size="38" font-weight="700" fill="#FF4D94">657</text>
+  <text x="450" y="154" font-size="15" fill="#FF80AB">Total Contributions</text>
+  <text x="450" y="182" font-size="12" fill="#8B949E">Nov 10, 2023 - Present</text>
+</g>
+
+<g text-anchor="middle">
+  <circle cx="630" cy="100" r="42" fill="none" stroke="#21262D" stroke-width="6"/>
+  <circle cx="630" cy="100" r="42" fill="none" stroke="#FF4D94" stroke-width="6" stroke-linecap="round" transform="rotate(-90 630 100)" style="stroke-dasharray:264;animation:draw 1.4s .3s ease backwards;"/>
+  <text class="fade" x="630" y="111" font-size="34" font-weight="700" fill="#E6EDF3" style="animation-delay:.4s">2</text>
+  <text class="fade" x="630" y="174" font-size="15" font-weight="600" fill="#FF80AB" style="animation-delay:.4s">Current Streak</text>
+  <text class="fade" x="630" y="198" font-size="12" fill="#8B949E" style="animation-delay:.4s">Dec 8 - Dec 9</text>
+</g>
+
+<g class="fade" style="animation-delay:.25s" text-anchor="middle">
+  <text x="810" y="122" font-size="38" font-weight="700" fill="#FF4D94">9</text>
+  <text x="810" y="154" font-size="15" fill="#FF80AB">Longest Streak</text>
+  <text x="810" y="182" font-size="12" fill="#8B949E">May 4, 2026 - May 12, 2026</text>
+</g>
+</svg>
