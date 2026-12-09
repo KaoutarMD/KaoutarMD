@@ -164,8 +164,9 @@ AI-powered features
 
 **✦ DATA SCIENCE**
 
-<img src="https://skillicons.dev/icons?i=python,pandas,numpy,sklearn,jupyter&theme=light" />
+<img src="https://skillicons.dev/icons?i=python,sklearn&theme=light" />
 
+<sub>Python · Pandas · NumPy · Scikit-learn · Jupyter</sub>
 </div>
 
 ---
