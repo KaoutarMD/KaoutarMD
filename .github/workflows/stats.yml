@@ -1,0 +1,297 @@
+name: Profile stats
+
+on:
+  # Refresh every day at 03:00 UTC
+  schedule:
+    - cron: "0 3 * * *"
+  # Lets you run it manually from the Actions tab
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-stats
+  cancel-in-progress: true
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate stats card
+        env:
+          GH_TOKEN: ${{ secrets.METRICS_TOKEN }}
+          GH_USER: KaoutarMD
+          STATS_THEME: dark   # "dark" or "blush"
+        run: |
+          python3 - <<'PY'
+          #!/usr/bin/env python3
+          """
+          Generates stats/github-stats.svg: a modern "Most Used Languages" card and a
+          "Total contributions / Current streak / Longest streak" card for a GitHub user.
+
+          - Uses GitHub's GraphQL API with the token in the GH_TOKEN env variable.
+          - Private contributions are counted if "Include private contributions on my
+            profile" is enabled in your GitHub profile settings.
+          - Only the Python standard library is needed.
+
+          Env variables:
+            GH_TOKEN      personal access token (scope: read:user)
+            GH_USER       GitHub username (default: KaoutarMD)
+            STATS_THEME   "dark" (default) or "blush"
+          Run with --demo to render sample data (no token needed).
+          """
+          import json
+          import os
+          import sys
+          import urllib.request
+          from datetime import date, datetime, timedelta, timezone
+          from xml.sax.saxutils import escape
+
+          USER = os.environ.get("GH_USER", "KaoutarMD")
+          THEME = os.environ.get("STATS_THEME", "dark")
+          OUT = os.path.join("stats", "github-stats.svg")
+
+          THEMES = {
+              "dark": dict(bg="#0D1117", border1="#FF4D94", border2="#880E4F", text="#E6EDF3",
+                           title="#FF80AB", accent="#FF4D94", label="#FF80AB", muted="#8B949E",
+                           track="#21262D", divider="#30363D"),
+              "blush": dict(bg="#FFF5F8", border1="#F48FB1", border2="#F8BBD0", text="#5D2A42",
+                            title="#C2185B", accent="#EC407A", label="#C2185B", muted="#9E6B84",
+                            track="#F8E1EA", divider="#F8BBD0"),
+          }
+
+          API = "https://api.github.com/graphql"
+
+
+          def gql(query, variables):
+              token = os.environ.get("GH_TOKEN")
+              if not token:
+                  sys.exit("GH_TOKEN is not set.")
+              req = urllib.request.Request(
+                  API,
+                  data=json.dumps({"query": query, "variables": variables}).encode(),
+                  headers={"Authorization": f"bearer {token}", "Content-Type": "application/json",
+                           "User-Agent": "stats-generator"},
+              )
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  payload = json.load(r)
+              if "errors" in payload:
+                  sys.exit(f"GraphQL error: {payload['errors']}")
+              return payload["data"]
+
+
+          CAL_QUERY = """
+          query($login:String!,$from:DateTime!,$to:DateTime!){
+            user(login:$login){
+              createdAt
+              contributionsCollection(from:$from,to:$to){
+                contributionCalendar{ weeks{ contributionDays{ date contributionCount } } }
+              }
+            }
+          }"""
+
+          LANG_QUERY = """
+          query($login:String!){
+            user(login:$login){
+              repositories(first:100, ownerAffiliations:OWNER, isFork:false, privacy:PUBLIC){
+                nodes{ languages(first:10, orderBy:{field:SIZE, direction:DESC}){
+                  edges{ size node{ name color } } } }
+              }
+            }
+          }"""
+
+
+          def fetch_days():
+              now = datetime.now(timezone.utc).replace(microsecond=0)
+              created = gql(CAL_QUERY, {"login": USER, "from": (now - timedelta(days=30)).isoformat(),
+                                        "to": now.isoformat()})["user"]["createdAt"]
+              start = datetime.fromisoformat(created.replace("Z", "+00:00"))
+              days, s = {}, start
+              while s < now:
+                  e = min(s + timedelta(days=364), now)
+                  data = gql(CAL_QUERY, {"login": USER, "from": s.isoformat(), "to": e.isoformat()})
+                  for w in data["user"]["contributionsCollection"]["contributionCalendar"]["weeks"]:
+                      for d in w["contributionDays"]:
+                          days[date.fromisoformat(d["date"])] = d["contributionCount"]
+                  s = e + timedelta(seconds=1)
+              return days, start.date()
+
+
+          def fetch_languages():
+              nodes = gql(LANG_QUERY, {"login": USER})["user"]["repositories"]["nodes"]
+              agg = {}
+              for repo in nodes:
+                  for edge in repo["languages"]["edges"]:
+                      n = edge["node"]
+                      cur = agg.setdefault(n["name"], [0, n["color"] or "#888888"])
+                      cur[0] += edge["size"]
+              total = sum(v[0] for v in agg.values()) or 1
+              items = sorted(((k, v[0] / total * 100, v[1]) for k, v in agg.items()), key=lambda x: -x[1])
+              return items
+
+
+          def compute_streaks(days, today):
+              if not days:
+                  return 0, None, None, 0, None, None
+              first = min(days)
+              span = [first + timedelta(d) for d in range((today - first).days + 1)]
+              counts = [days.get(d, 0) for d in span]
+              total = sum(counts)
+              # longest
+              best, best_s, best_e, run, run_s = 0, None, None, 0, None
+              for d, c in zip(span, counts):
+                  if c > 0:
+                      if run == 0:
+                          run_s = d
+                      run += 1
+                      if run > best:
+                          best, best_s, best_e = run, run_s, d
+                  else:
+                      run = 0
+              # current (today may still be empty: streak then ends yesterday)
+              idx = len(span) - 1
+              if counts[idx] == 0:
+                  idx -= 1
+              cur, cur_e = 0, None
+              while idx >= 0 and counts[idx] > 0:
+                  if cur == 0:
+                      cur_e = span[idx]
+                  cur += 1
+                  idx -= 1
+              cur_s = cur_e - timedelta(cur - 1) if cur else None
+              return total, cur, (cur_s, cur_e), best, (best_s, best_e), None
+
+
+          def fmt(d, year=False):
+              return f"{d.strftime('%b')} {d.day}" + (f", {d.year}" if year else "")
+
+
+          def rng(a, b, year):
+              if not a:
+                  return ""
+              return f"{fmt(a, year)} - {fmt(b, year)}"
+
+
+          def render(days, first_day, langs, today, theme):
+              t = THEMES[theme]
+              total, cur, cur_r, best, best_r, _ = compute_streaks(days, today)
+
+              # languages: top 6, rest grouped
+              top = langs[:6]
+              rest = sum(p for _, p, _ in langs[6:])
+              if rest > 0.05:
+                  top = top[:5] + [("Other", rest + (top[5][1] if len(top) > 5 else 0), "#6E7681")]
+              bar, x, bar_w = [], 28.0, 284.0
+              for name, pct, color in top:
+                  w = bar_w * pct / 100
+                  bar.append(f'<rect x="{x:.1f}" y="70" width="{max(w,1):.1f}" height="10" fill="{color}"/>')
+                  x += w
+              legend = []
+              for i, (name, pct, color) in enumerate(top):
+                  cy = 112 + i * 22
+                  short = escape(name if len(name) <= 22 else name[:21] + "…")
+                  legend.append(
+                      f'<g class="fade" style="animation-delay:{0.15+0.08*i:.2f}s">'
+                      f'<circle cx="33" cy="{cy-4}" r="5" fill="{color}"/>'
+                      f'<text x="48" y="{cy}" font-size="13" fill="{t["text"]}">{short}</text>'
+                      f'<text x="312" y="{cy}" font-size="13" fill="{t["muted"]}" text-anchor="end">{pct:.1f}%</text>'
+                      f"</g>")
+
+              ring_len = 264
+              ring_style = (f'stroke-dasharray:{ring_len};animation:draw 1.4s .3s ease backwards;'
+                            if cur else "")
+              ring_color = t["accent"] if cur else t["track"]
+              cur_dates = rng(cur_r[0], cur_r[1], False) if cur else "Start a new streak today"
+
+              svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="900" height="250" viewBox="0 0 900 250" role="img" aria-label="GitHub statistics for {escape(USER)}">
+          <defs>
+            <linearGradient id="bd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{t['border1']}"/><stop offset="1" stop-color="{t['border2']}"/></linearGradient>
+            <clipPath id="barclip"><rect x="28" y="70" width="284" height="10" rx="5"/></clipPath>
+          </defs>
+          <style>
+            text{{font-family:'Segoe UI',Ubuntu,'Helvetica Neue',Arial,sans-serif}}
+            .fade{{animation:fade .9s ease both}}
+            @keyframes fade{{from{{opacity:0}}to{{opacity:1}}}}
+            @keyframes draw{{from{{stroke-dashoffset:264}}to{{stroke-dashoffset:0}}}}
+          </style>
+
+          <!-- Languages card -->
+          <rect x="1" y="1" width="338" height="248" rx="16" fill="{t['bg']}" stroke="url(#bd)" stroke-width="1.5"/>
+          <text x="28" y="44" font-size="19" font-weight="600" fill="{t['title']}">Most Used Languages</text>
+          <rect x="28" y="70" width="284" height="10" rx="5" fill="{t['track']}"/>
+          <g clip-path="url(#barclip)" class="fade">{''.join(bar)}</g>
+          {''.join(legend)}
+
+          <!-- Contributions card -->
+          <rect x="361" y="1" width="538" height="248" rx="16" fill="{t['bg']}" stroke="url(#bd)" stroke-width="1.5"/>
+          <line x1="540" y1="52" x2="540" y2="198" stroke="{t['divider']}"/>
+          <line x1="720" y1="52" x2="720" y2="198" stroke="{t['divider']}"/>
+
+          <g class="fade" style="animation-delay:.1s" text-anchor="middle">
+            <text x="450" y="122" font-size="38" font-weight="700" fill="{t['accent']}">{total:,}</text>
+            <text x="450" y="154" font-size="15" fill="{t['label']}">Total Contributions</text>
+            <text x="450" y="182" font-size="12" fill="{t['muted']}">{escape(fmt(first_day, True))} - Present</text>
+          </g>
+
+          <g text-anchor="middle">
+            <circle cx="630" cy="100" r="42" fill="none" stroke="{t['track']}" stroke-width="6"/>
+            <circle cx="630" cy="100" r="42" fill="none" stroke="{ring_color}" stroke-width="6" stroke-linecap="round" transform="rotate(-90 630 100)" style="{ring_style}"/>
+            <text class="fade" x="630" y="111" font-size="34" font-weight="700" fill="{t['text']}" style="animation-delay:.4s">{cur}</text>
+            <text class="fade" x="630" y="174" font-size="15" font-weight="600" fill="{t['label']}" style="animation-delay:.4s">Current Streak</text>
+            <text class="fade" x="630" y="198" font-size="12" fill="{t['muted']}" style="animation-delay:.4s">{escape(cur_dates)}</text>
+          </g>
+
+          <g class="fade" style="animation-delay:.25s" text-anchor="middle">
+            <text x="810" y="122" font-size="38" font-weight="700" fill="{t['accent']}">{best}</text>
+            <text x="810" y="154" font-size="15" fill="{t['label']}">Longest Streak</text>
+            <text x="810" y="182" font-size="12" fill="{t['muted']}">{escape(rng(best_r[0], best_r[1], True) if best else '')}</text>
+          </g>
+          </svg>
+          '''
+              return svg
+
+
+          def demo_data():
+              import random
+              random.seed(7)
+              today = date.today()
+              days = {}
+              d = today - timedelta(days=900)
+              while d <= today:
+                  days[d] = random.choice([0, 0, 1, 2, 3, 5, 0, 4]) if random.random() > 0.2 else 0
+                  d += timedelta(1)
+              days[today] = 0
+              for k in range(1, 4):
+                  days[today - timedelta(k)] = 2
+              langs = [("Jupyter Notebook", 62.4, "#DA5B0B"), ("Python", 14.9, "#3572A5"),
+                       ("TypeScript", 9.2, "#3178C6"), ("CSS", 6.1, "#663399"),
+                       ("JavaScript", 4.8, "#F1E05A"), ("Java", 1.9, "#B07219"), ("HTML", 0.7, "#E34C26")]
+              return days, today - timedelta(days=900), langs
+
+
+          def main():
+              today = datetime.now(timezone.utc).date()
+              if "--demo" in sys.argv:
+                  days, first, langs = demo_data()
+              else:
+                  days, first = fetch_days()
+                  langs = fetch_languages()
+              os.makedirs("stats", exist_ok=True)
+              with open(OUT, "w", encoding="utf-8") as f:
+                  f.write(render(days, first, langs, today, THEME if THEME in THEMES else "dark"))
+              print(f"Wrote {OUT}")
+
+
+          if __name__ == "__main__":
+              main()
+          PY
+
+      - name: Commit the card
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stats/github-stats.svg
+          git diff --cached --quiet || (git commit -m "chore: update profile stats" && git push)
