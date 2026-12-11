@@ -30,10 +30,10 @@
 
 <g text-anchor="middle">
   <circle cx="630" cy="100" r="42" fill="none" stroke="#21262D" stroke-width="6"/>
-  <circle cx="630" cy="100" r="42" fill="none" stroke="#FF4D94" stroke-width="6" stroke-linecap="round" transform="rotate(-90 630 100)" style="stroke-dasharray:264;animation:draw 1.4s .3s ease backwards;"/>
-  <text class="fade" x="630" y="111" font-size="34" font-weight="700" fill="#E6EDF3" style="animation-delay:.4s">2</text>
+  <circle cx="630" cy="100" r="42" fill="none" stroke="#21262D" stroke-width="6" stroke-linecap="round" transform="rotate(-90 630 100)" style=""/>
+  <text class="fade" x="630" y="111" font-size="34" font-weight="700" fill="#E6EDF3" style="animation-delay:.4s">0</text>
   <text class="fade" x="630" y="174" font-size="15" font-weight="600" fill="#FF80AB" style="animation-delay:.4s">Current Streak</text>
-  <text class="fade" x="630" y="198" font-size="12" fill="#8B949E" style="animation-delay:.4s">Dec 8 - Dec 9</text>
+  <text class="fade" x="630" y="198" font-size="12" fill="#8B949E" style="animation-delay:.4s">Start a new streak today</text>
 </g>
 
 <g class="fade" style="animation-delay:.25s" text-anchor="middle">
